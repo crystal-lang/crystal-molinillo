@@ -162,27 +162,24 @@ class Molinillo::DependencyGraph(P, R)
   # @param [Vertex] to
   # @return [Array<Vertex>] the shortest path from `from` to `to`
   def path(from, to)
-    distances = Hash(String, Int32).new(vertices.size + 1)
-    distances[from.name] = 0
-    predecessors = {} of Vertex(P, R) => Vertex(P, R)
-    each do |vertex|
+    predecessors = {from.name => nil} of String => Vertex(P, R)?
+    queue = Deque{from}
+    until queue.empty? || predecessors.has_key?(to.name)
+      vertex = queue.shift
       vertex.successors.each do |successor|
-        if distances[successor.name] > distances[vertex.name] + 1
-          distances[successor.name] = distances[vertex.name] + 1
-          predecessors[successor] = vertex
-        end
+        next if predecessors.has_key?(successor.name)
+        predecessors[successor.name] = vertex
+        queue << successor
       end
     end
 
-    path = [to]
-    while before = predecessors[to]?
-      path << before
-      to = before
-      break if to == from
+    unless predecessors.has_key?(to.name)
+      raise ArgumentError.new("There is no path from #{from.name} to #{to.name}")
     end
 
-    unless path.last == from
-      raise ArgumentError.new("There is no path from #{from.name} to #{to.name}")
+    path = [to]
+    while before = predecessors[path.last.name]
+      path << before
     end
 
     path.reverse

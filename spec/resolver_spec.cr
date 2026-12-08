@@ -106,6 +106,36 @@ module Molinillo
       describe "with the TestIndex index" do
         TestCase.all.each &.run(TestIndex)
       end
+
+      it "backtracks past a cyclic candidate regardless of dependency order" do
+        specs = Hash(String, Array(TestSpecification)).from_json(<<-JSON)
+          {
+            "a": [
+              {"name": "a", "version": "0.1.0", "dependencies": {"b": "= 2.0.0"}}
+            ],
+            "b": [
+              {"name": "b", "version": "2.0.0", "dependencies": {"c": ">= 0"}}
+            ],
+            "c": [
+              {"name": "c", "version": "0.2.0", "dependencies": {}},
+              {"name": "c", "version": "2.1.0", "dependencies": {"a": "= 0.1.0"}}
+            ]
+          }
+          JSON
+
+        requested = [
+          Gem::Dependency.new("b", ["= 2.0.0"]),
+          Gem::Dependency.new("a", ["= 0.1.0"]),
+        ].map(&.as(Gem::Dependency | TestSpecification))
+
+        result = Resolver(Gem::Dependency | TestSpecification, TestSpecification)
+          .new(TestIndex.new(specs), TestUI.new)
+          .resolve(requested)
+
+        result.vertex_named!("a").payload.as(TestSpecification).version.should eq("0.1.0")
+        result.vertex_named!("b").payload.as(TestSpecification).version.should eq("2.0.0")
+        result.vertex_named!("c").payload.as(TestSpecification).version.should eq("0.2.0")
+      end
     end
   end
 end
