@@ -178,7 +178,8 @@ class Molinillo::DependencyGraph(P, R)
     end
 
     path = [to]
-    while before = predecessors[path.last.name]
+    before = to
+    while before = predecessors[before.name]
       path << before
     end
 

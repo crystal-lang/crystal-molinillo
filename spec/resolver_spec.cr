@@ -126,7 +126,7 @@ module Molinillo
         requested = [
           Gem::Dependency.new("b", ["= 2.0.0"]),
           Gem::Dependency.new("a", ["= 0.1.0"]),
-        ].map(&.as(Gem::Dependency | TestSpecification))
+        ] of Gem::Dependency | TestSpecification
 
         result = Resolver(Gem::Dependency | TestSpecification, TestSpecification)
           .new(TestIndex.new(specs), TestUI.new)
