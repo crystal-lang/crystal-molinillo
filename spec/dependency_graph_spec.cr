@@ -73,4 +73,56 @@ describe Molinillo::DependencyGraph do
       parent.outgoing_edges.should be_empty
     end
   end
+
+  describe "paths and cycles" do
+    it "raises CircularDependencyError when vertices were inserted out of topological order" do
+      graph = Molinillo::DependencyGraph(String, String).new
+      b = graph.add_vertex("b", "b", true)
+      a = graph.add_vertex("a", "a", true)
+      c = graph.add_vertex("c", "c", false)
+
+      graph.add_edge(a, b, "b")
+      graph.add_edge(b, c, "c")
+
+      error = expect_raises(Molinillo::CircularDependencyError(String, String)) do
+        graph.add_edge(c, a, "a")
+      end
+      error.vertices.should eq([a, b, c])
+    end
+
+    it "raises CircularDependencyError for a self-loop" do
+      graph = Molinillo::DependencyGraph(String, String).new
+      a = graph.add_vertex("a", "a", true)
+
+      error = expect_raises(Molinillo::CircularDependencyError(String, String)) do
+        graph.add_edge(a, a, "a")
+      end
+      error.vertices.should eq([a])
+    end
+
+    it "returns the shortest path independent of insertion order" do
+      graph = Molinillo::DependencyGraph(String, String).new
+      mid = graph.add_vertex("mid", "mid", false)
+      target = graph.add_vertex("target", "target", false)
+      detour = graph.add_vertex("detour", "detour", false)
+      start = graph.add_vertex("start", "start", true)
+
+      graph.add_edge(start, detour, "detour")
+      graph.add_edge(detour, mid, "mid")
+      graph.add_edge(mid, target, "target")
+      graph.add_edge(start, target, "target")
+
+      graph.path(start, target).should eq([start, target])
+    end
+
+    it "raises ArgumentError when no path exists" do
+      graph = Molinillo::DependencyGraph(String, String).new
+      a = graph.add_vertex("a", "a", true)
+      b = graph.add_vertex("b", "b", true)
+
+      expect_raises(ArgumentError, "There is no path from a to b") do
+        graph.path(a, b)
+      end
+    end
+  end
 end
