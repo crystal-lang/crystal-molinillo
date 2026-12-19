@@ -687,17 +687,16 @@ module Molinillo
           debug(depth) { "Found existing spec (#{existing_vertex.payload})" }
           attempt_to_filter_existing_spec(existing_vertex)
         else
-          latest = possibility.latest_version
-          possibility.possibilities.select! do |possibility|
-            requirement_satisfied_by?(requirement.not_nil!, activated.not_nil!, possibility)
+          # All candidates in this set share dependencies. Keep versions that later
+          # requirements may allow; final selection checks the completed graph again.
+          allowed = possibility.possibilities.any? do |candidate|
+            requirement_satisfied_by?(requirement.not_nil!, activated.not_nil!, candidate)
           end
-          if !possibility.latest_version?
-            # ensure there's a possibility for better error messages
-            possibility.possibilities << latest if latest
+          if allowed
+            activate_new_spec
+          else
             create_conflict
             unwind_for_conflict
-          else
-            activate_new_spec
           end
         end
       end
@@ -706,7 +705,10 @@ module Molinillo
       # @return [void]
       private def attempt_to_filter_existing_spec(vertex)
         filtered_set = filtered_possibility_set(vertex)
-        if !filtered_set.possibilities.empty?
+        allowed = filtered_set.possibilities.any? do |candidate|
+          requirement_satisfied_by?(requirement.not_nil!, activated, candidate)
+        end
+        if allowed
           activated.set_payload(name.not_nil!, filtered_set)
           new_requirements = requirements.dup
           push_state_for_requirements(new_requirements, false)
